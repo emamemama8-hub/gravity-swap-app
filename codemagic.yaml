@@ -1,0 +1,47 @@
+workflows:
+  ios-capacitor-workflow:
+    name: Gravity Swap - iOS Build & Publish
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic_api_key   # اسم الـ integration اللي هتضيفه في إعدادات Codemagic (خطوة 3.4 في الدليل)
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.emamgames.gravityswap   # لازم يطابق نفس الـ bundle ID اللي كتبته في App Store Connect
+      vars:
+        XCODE_WORKSPACE: "ios/App/App.xcworkspace"
+        XCODE_SCHEME: "App"
+      node: 20
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Install npm dependencies
+        script: npm install
+      - name: Add & sync iOS platform
+        script: |
+          npx cap add ios || true
+          npx cap sync ios
+      - name: Set up automatic code signing
+        script: xcode-project use-profiles
+      - name: Increment build number
+        script: |
+          cd ios/App
+          agvtool next-version -all
+      - name: Build .ipa
+        script: |
+          xcode-project build-ipa \
+            --workspace "$XCODE_WORKSPACE" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false   # سيبها false لحد ما تتأكد إن كل حاجة شغالة، وبعدين غيّرها true عشان تتبعت للمراجعة مباشرة
